@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Club Secretary</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        redBg: '#c41e3a',
+                        cardBg: '#1a1a1a',
+                        cardBgLight: '#252525',
+                        primaryBtn: '#000000',
+                        primaryHover: '#333333',
+                        accentWhite: '#ffffff',
+                        mutedText: '#a0a0a0',
+                    },
+                    fontFamily: {
+                        inter: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #c41e3a; color: #ffffff; }
+        @media print {
+            body { background-color: #ffffff !important; color: #000000 !important; }
+            .no-print { display: none !important; }
+            .print-card { background: #ffffff !important; color: #000000 !important; border: 1px solid #cbd5e1 !important; box-shadow: none !important; }
+            .print-red { color: #c41e3a !important; }
+            .print-border { border: 1px solid #000000 !important; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-redBg text-white selection:bg-black selection:text-white">
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-5 left-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-black text-white px-6 py-3 rounded-xl shadow-2xl flex items-center gap-3 font-semibold text-sm">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+        <span id="toast-msg">Saved successfully</span>
+    </div>
+
+    <!-- App Container -->
+    <div id="app" class="flex-1 flex flex-col">
+        <!-- Rendered dynamically by JS -->
+    </div>
+
+    <script>
+        // SHA-256 hash function
+        async function sha256(message) {
+            const msgBuffer = new TextEncoder().encode(message);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        // --- PRESET USERS (7 administrative board members) ---
+        // username = full name (UPPERCASE), password = number, role = title
+        const PRESET_USERS = {
+            "RAHAF ANABTAWI": { password: "24110339", role: "President" },
+            "NATALIE HADDAD": { password: "25110065", role: "Vice President" },
+            "YAZAN ALZARO": { password: "24110408", role: "Treasurer" },
+            "YACOUB ALHIJAZEEN": { password: "25110156", role: "Secretary" },
+            "SAMA MHAIRAT": { password: "24110176", role: "Media" },
+            "FARIS KHAIRALLAH": { password: "25110353", role: "Event Management" },
+            "NOURAN HAWARI": { password: "24110226", role: "Public Relations" },
+        };
+
+        // --- ALL MEMBERS LIST (deduplicated) ---
+        const ALL_MEMBERS = [
+            { name: "ammar sami rushdi alghool", role: "Member" },
+            { name: "محمد حمدي مصطفى النقرش", role: "Member" },
+            { name: "Sama Firas Darwish Mhairat", role: "Member" },
+            { name: "NOURAN HAWARI", role: "Member" },
+            { name: "DINA ALMOHAMMAD", role: "Member" },
+            { name: "بشار حسن عبدالحميد السمير", role: "Member" },
+            { name: "ركان راشد اسحق رشيد", role: "Member" },
+            { name: "ZAIN AL-HOURANI", role: "Member" },
+            { name: "Rahaf Ahmad Samawal Anabtawi", role: "Member" },
+            { name: "Ra’ed Mazen Farah Abu Manneh", role: "Member" },
+            { name: "ايهم عمر اسماعيل ابو دولة", role: "Member" },
+            { name: "YAZAN MAJDI NAIM ALZARO", role: "Member" },
+            { name: "RAWHI AL-SHARIF", role: "Member" },
+            { name: "هاشم زيدون سمير قطيشان", role: "Member" },
+            { name: "Natalie Ra’ed Hilal Haddad", role: "Member" },
+            { name: "Karam Alazraei", role: "Member" },
+            { name: "Yacoub Ala Yacoub Alhijazeen", role: "Member" },
+            { name: "Philip safwat raji alrihani", role: "Member" },
+            { name: "راية وليد خالد داوود", role: "Member" },
+            { name: "Ahmad Al-Qassem", role: "Member" },
+            { name: "fares kherallah", role: "Member" },
+            { name: "Laith Eyad Jalal Haddad", role: "Member" },
+            { name: "Mohammed Faisal Zakaria Alzaben", role: "Member" },
+            { name: "وردة نبيل منديل عتوم", role: "Member" },
+            { name: "Sedra suliman ali qteshat", role: "Member" },
+            { name: "Bana Altineh", role: "Member" },
+            { name: "Hashem Yousef Adnan Al-Smadi", role: "Member" },
+            { name: "Omar Adil Mohammad Rawashdeh", role: "Member" },
+            { name: "Alberto Moh'd Basel Al Dawoudi", role: "Member" },
+            { name: "mayar ahmad fakhri shadfan", role: "Member" },
+            { name: "Yousef maen ismail mihyar", role: "Member" },
+            { name: "جيسون بيير اندريا الشامي", role: "Member" },
+            { name: "Dawsar Ahmad Mahmoud Ghraiz", role: "Member" },
+            { name: "Sora Tawfiq Abdelkareem Altawara", role: "Member" },
+            { name: "Rayan Mohammed Khaled Almasadeh", role: "Member" },
+            { name: "اسامة عمران محمد بني يونس", role: "Member" },
+            { name: "Noor Khader Hanna Abuzalaf", role: "Member" },
+            { name: "Lujain mohammed nour aljbour", role: "Member" },
+            { name: "Taleen mutaz munir alali", role: "Member" },
+            { name: "Nart Danial Mohammad Tokath", role: "Member" },
+            { name: "Hamzeh Mohammed Mahmoud joudeh", role: "Member" },
+            { name: "Omar eslam ahed hussein", role: "Member" },
+            { name: "Omar Raji Mohaisen AL-Helalat", role: "Member" },
+            { name: "maya tareq awad albiss", role: "Member" },
+            { name: "علي فرحان فليح الغنميين", role: "Member" },
+            { name: "Salam Hussein Mohammed shhadat", role: "Member" },
+            { name: "Areen adel mazen khudair", role: "Member" },
+            { name: "محمد اشرف حسن الصالحي", role: "Member" },
+            { name: "Kevork Manar Kebork Krikorian", role: "Member" },
+            { name: "Leen mustafa abdullah alhasan", role: "Member" },
+            { name: "ميار محمد عزات صالح", role: "Member" },
+            { name: "زينب سمير كامل حازوق", role: "Member" },
+            { name: "سميح عامر سميح بندق", role: "Member" },
+            { name: "سارة عمار محمد سعادة", role: "Member" },
+            { name: "Lina Akram Ismail Al-Bayaidah", role: "Member" },
+            { name: "عمر احمد يوسف الجوهري", role: "Member" },
+            { name: "شافع محمد شافع الشويكي", role: "Member" },
+            { name: "Qusai Bassam Omar Almasri", role: "Member" },
+        ];
+
+        const DEFAULT_DATA = {
+            users: {},
+            members: [],
+            meetings: [
+                {
+                    id: 101,
+                    title: "Annual Plan Meeting",
+                    day: "Monday",
+                    date: "2026-12-14",
+                    time: "18:00",
+                    location: "Main Hall",
+                    notes: "Discussed the annual music club plan, distributed committee tasks, and prepared for the upcoming musical concert.",
+                    tasks: [
+                        { id: 1, text: "Prepare quarterly activities and events schedule", responsibleId: 1, done: false },
+                        { id: 2, text: "Purchase audio tools and necessary accessories", responsibleId: 3, done: true },
+                        { id: 3, text: "Design concert poster and publish on social media", responsibleId: 5, done: false }
+                    ],
+                    attendance: { "1": true, "2": true, "3": true, "4": true, "5": true, "6": false, "7": true }
+                }
+            ],
+            currentUser: null,
+            currentView: 'login',
+            activeMeetingId: null
+        };
+
+        function loadData() {
+            const saved = localStorage.getItem('music_club_data_v1');
+            if (saved) {
+                try {
+                    return JSON.parse(saved);
+                } catch (e) {
+                    console.error("Error parsing saved data", e);
+                }
+            }
+            return DEFAULT_DATA;
+        }
+
+        let appData = loadData();
+
+        async function initAppData() {
+            let changed = false;
+
+            for (const [username, info] of Object.entries(PRESET_USERS)) {
+                const correctHash = await sha256(info.password);
+                if (!appData.users[username] || appData.users[username].hash !== correctHash) {
+                    appData.users[username] = { hash: correctHash, role: info.role };
+                    changed = true;
+                }
+            }
+
+            const existingNames = new Set(appData.members.map(m => m.name.toLowerCase().trim()));
+            let nextId = appData.members.length > 0 ? Math.max(...appData.members.map(m => m.id)) : 0;
+
+            const presetBoard = [
+                { name: "Rahaf Anabtawi", role: "President" },
+                { name: "Natalie Haddad", role: "Vice President" },
+                { name: "Yazan Alzaro", role: "Treasurer" },
+                { name: "Yacoub Alhijazeen", role: "Secretary" },
+                { name: "Sama Mhairat", role: "Media" },
+                { name: "Faris Khairallah", role: "Event Management" },
+                { name: "Nouran Hawari", role: "Public Relations" },
+            ];
+
+            for (const b of presetBoard) {
+                if (!existingNames.has(b.name.toLowerCase().trim())) {
+                    nextId++;
+                    appData.members.push({ id: nextId, name: b.name.trim(), role: b.role });
+                    existingNames.add(b.name.toLowerCase().trim());
+                    changed = true;
+                }
+            }
+
+            for (const m of ALL_MEMBERS) {
+                if (!existingNames.has(m.name.toLowerCase().trim())) {
+                    nextId++;
+                    appData.members.push({ id: nextId, name: m.name.trim(), role: m.role });
+                    existingNames.add(m.name.toLowerCase().trim());
+                    changed = true;
+                }
+            }
+
+            if (changed) saveData(true);
+        }
+
+        function saveData(silent = false) {
+            localStorage.setItem('music_club_data_v1', JSON.stringify(appData));
+            if (!silent) showToast("Saved automatically in browser");
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-msg');
+            msgEl.textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2500);
+        }
+
+        function render() {
+            const container = document.getElementById('app');
+            container.innerHTML = '';
+
+            if (!appData.currentUser && appData.currentView !== 'register') {
+                appData.currentView = 'login';
+            }
+
+            if (appData.currentView === 'login') {
+                container.innerHTML = renderLogin();
+                attachLoginEvents();
+            } else if (appData.currentView === 'register') {
+                container.innerHTML = renderRegister();
+                attachRegisterEvents();
+            } else {
+                let html = renderHeader();
+                html += `<main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">`;
+
+                if (appData.currentView === 'dashboard') {
+                    html += renderDashboard();
+                } else if (appData.currentView === 'members') {
+                    html += renderMembers();
+                } else if (appData.currentView === 'meetings') {
+                    html += renderMeetingsList();
+                } else if (appData.currentView === 'meetingDetail') {
+                    html += renderMeetingDetail();
+                } else if (appData.currentView === 'comprehensiveReport') {
+                    html += renderComprehensiveReport();
+                } else if (appData.currentView === 'printMeetingReport') {
+                    html += renderPrintMeetingReport();
+                }
+
+                html += `</main>`;
+                html += renderFooter();
+                container.innerHTML = html;
+                attachAuthenticatedEvents();
+            }
+        }
+
+        function renderHeader() {
+            const user = appData.currentUser || {};
+            return `
+            <header class="bg-black border-b border-redBg/30 sticky top-0 z-40 shadow-lg no-print">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+                    <div class="flex items-center gap-4">
+                        <img src="logo.png" alt="HTU Music Club Logo" class="w-12 h-12 rounded-full object-cover bg-white border-2 border-white shadow-lg shadow-red-900/50">
+                        <div>
+                            <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+                                Music Club Secretary
+                                <span class="text-xs px-2.5 py-0.5 rounded-full bg-white text-redBg font-bold border border-white">HTU</span>
+                            </h1>
+                            <p class="text-xs text-white/70 uppercase tracking-widest">Harmony Tunes United</p>
+                        </div>
+                    </div>
+
+                    <nav class="hidden md:flex items-center gap-2 bg-black/80 p-1.5 rounded-xl border border-redBg/30">
+                        <button onclick="changeView('dashboard')" class="px-4 py-2 rounded-lg text-sm font-bold transition ${appData.currentView === 'dashboard' ? 'bg-redBg text-white shadow' : 'text-white/70 hover:text-white hover:bg-white/10'}">Dashboard</button>
+                        <button onclick="changeView('meetings')" class="px-4 py-2 rounded-lg text-sm font-bold transition ${appData.currentView === 'meetings' || appData.currentView === 'meetingDetail' ? 'bg-redBg text-white shadow' : 'text-white/70 hover:text-white hover:bg-white/10'}">Meetings & Minutes</button>
+                        <button onclick="changeView('members')" class="px-4 py-2 rounded-lg text-sm font-bold transition ${appData.currentView === 'members' ? 'bg-redBg text-white shadow' : 'text-white/70 hover:text-white hover:bg-white/10'}">Members</button>
+                        <button onclick="changeView('comprehensiveReport')" class="px-4 py-2 rounded-lg text-sm font-bold transition ${appData.currentView === 'comprehensiveReport' ? 'bg-redBg text-white shadow' : 'text-white/70 hover:text-white hover:bg-white/10'}">Comprehensive Report</button>
+                    </nav>
+
+                    <div class="flex items-center gap-3">
+                        <div class="hidden sm:block text-left">
+                            <div class="text-sm font-bold text-white">${user.username}</div>
+                            <div class="text-xs text-redBg/30 font-bold bg-white/10 px-2 py-0.5 rounded">${user.role || 'Member'}</div>
+                        </div>
+                        <div class="relative group">
+                            <button onclick="logout()" class="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition border border-white/20" title="Sign out">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="md:hidden flex items-center justify-around bg-black border-t border-redBg/30 px-2 py-2">
+                    <button onclick="changeView('dashboard')" class="text-xs font-bold px-3 py-1.5 rounded-lg ${appData.currentView === 'dashboard' ? 'bg-redBg text-white' : 'text-white/70'}">Dashboard</button>
+                    <button onclick="changeView('meetings')" class="text-xs font-bold px-3 py-1.5 rounded-lg ${appData.currentView === 'meetings' || appData.currentView === 'meetingDetail' ? 'bg-redBg text-white' : 'text-white/70'}">Meetings</button>
+                    <button onclick="changeView('members')" class="text-xs font-bold px-3 py-1.5 rounded-lg ${appData.currentView === 'members' ? 'bg-redBg text-white' : 'text-white/70'}">Members</button>
+                    <button onclick="changeView('comprehensiveReport')" class="text-xs font-bold px-3 py-1.5 rounded-lg ${appData.currentView === 'comprehensiveReport' ? 'bg-redBg text-white' : 'text-white/70'}">Report</button>
+                </div>
+            </header>`;
+        }
+
+        function renderFooter() {
+            return `
+            <footer class="bg-black border-t border-redBg/30 py-6 mt-auto text-center text-xs text-white/50 no-print">
+                <p>Music Club Secretary System © 2026 — Harmony Tunes United</p>
+                <p class="mt-1">All data stored locally on your device (LocalStorage) with backup and restore support.</p>
+            </footer>`;
+        }
+
+        function renderLogin() {
+            return `
+            <div class="flex-1 flex items-center justify-center p-4">
+                <div class="max-w-md w-full bg-black border border-redBg/50 rounded-2xl p-8 shadow-2xl shadow-red-900/30 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 left-0 h-1 bg-redBg"></div>
+                    <div class="text-center mb-8">
+                        <img src="logo.png" alt="HTU Music Club Logo" class="w-20 h-20 rounded-full object-cover bg-white border-2 border-white shadow-lg mx-auto mb-4">
+                        <h2 class="text-2xl font-black text-white tracking-tight">Music Club</h2>
+                        <p class="text-xs text-white/60 uppercase tracking-widest mt-1">Harmony Tunes United</p>
+                    </div>
+
+                    <form id="login-form" class="space-y-5">
+                        <div>
+                            <label class="block text-[11px] font-bold text-white/70 mb-2 uppercase tracking-wider">Username</label>
+                            <input type="text" id="login-user" required placeholder="Enter your username" class="w-full bg-black/50 border border-white/20 rounded-xl px-4 py-3 text-white text-uppercase placeholder-white/30 focus:outline-none focus:border-redBg transition" oninput="this.value=this.value.toUpperCase()">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-white/70 mb-2 uppercase tracking-wider">Password</label>
+                            <input type="password" id="login-pass" required placeholder="••••••••" class="w-full bg-black/50 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-white/30 focus:outline-none focus:border-redBg transition">
+                        </div>
+                        <div id="login-error" class="text-red-400 text-xs text-center hidden"></div>
+                        <button type="submit" class="w-full py-3.5 bg-black hover:bg-redBg text-white font-bold rounded-xl shadow-lg shadow-black/40 transition">
+                            Sign In
+                        </button>
+                    </form>
+
+                    <div class="mt-6 text-center border-t border-white/10 pt-5">
+                        <p class="text-[11px] text-white/50">Don't have an account?
+                            <button onclick="appData.currentView='register'; render();" class="text-redBg font-bold hover:underline uppercase tracking-wider">Create Account</button>
+                        </p>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderRegister() {
+            return `
+            <div class="flex-1 flex items-center justify-center p-4">
+                <div class="max-w-md w-full bg-black border border-redBg/50 rounded-2xl p-8 shadow-2xl shadow-red-900/30 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 left-0 h-1 bg-redBg"></div>
+                    <div class="text-center mb-8">
+                        <img src="logo.png" alt="HTU Music Club Logo" class="w-20 h-20 rounded-full object-cover bg-white border-2 border-white shadow-lg mx-auto mb-4">
+                        <h2 class="text-2xl font-bold text-white">Create New Account</h2>
+                        <p class="text-xs text-white/60 mt-1">Register a new user in the system</p>
+                    </div>
+
+                    <form id="register-form" class="space-y-4">
+                        <div>
+                            <label class="block text-[11px] font-bold text-white/70 mb-1.5 uppercase tracking-wider">Username</label>
+                            <input type="text" id="reg-user" required placeholder="Choose a unique username" class="w-full bg-black/50 border border-white/20 rounded-xl px-4 py-2.5 text-white text-uppercase placeholder-white/30 focus:outline-none focus:border-redBg transition text-sm" oninput="this.value=this.value.toUpperCase()">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-white/70 mb-1.5 uppercase tracking-wider">Password</label>
+                            <input type="password" id="reg-pass" required placeholder="Password" class="w-full bg-black/50 border border-white/20 rounded-xl px-4 py-2.5 text-white placeholder-white/30 focus:outline-none focus:border-redBg transition text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-white/70 mb-1.5 uppercase tracking-wider">Role</label>
+                            <select id="reg-role" class="w-full bg-black/50 border border-white/20 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-redBg transition text-sm">
+                                <option value="Member">Member</option>
+                                <option value="Leader">Committee Leader</option>
+                            </select>
+                        </div>
+                        <div id="reg-error" class="text-red-400 text-xs text-center hidden"></div>
+                        <button type="submit" class="w-full py-3 bg-redBg hover:bg-black text-white font-bold rounded-xl shadow-lg shadow-red-900/30 transition text-sm mt-2">
+                            Save and Create Account
+                        </button>
+                    </form>
+
+                    <div class="mt-5 text-center border-t border-white/10 pt-4">
+                        <button onclick="appData.currentView='login'; render();" class="text-xs text-white/50 hover:text-white transition">
+                            ← Back to Sign In
+                        </button>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderDashboard() {
+            const totalMembers = appData.members.length;
+            const totalMeetings = appData.meetings.length;
+
+            let totalPendingTasks = 0;
+            appData.meetings.forEach(m => {
+                if (m.tasks) {
+                    m.tasks.forEach(t => {
+                        if (!t.done) totalPendingTasks++;
+                    });
+                }
+            });
+
+            const sortedMeetings = [...appData.meetings].sort((a, b) => new Date(b.date) - new Date(a.date));
+            const upcoming = sortedMeetings[0] || null;
+
+            return `
+            <div class="space-y-6">
+                <div class="bg-black border border-redBg/40 rounded-2xl p-6 sm:p-8 shadow-xl shadow-red-900/20 flex flex-col md:flex-row items-center justify-between gap-6">
+                    <div class="space-y-2 text-center md:text-left">
+                        <span class="px-3 py-1 rounded-full bg-redBg/20 text-red-300 text-xs font-bold border border-redBg/40">Music Club</span>
+                        <h2 class="text-2xl sm:text-3xl font-black text-white">Welcome, ${appData.currentUser.username} 👋</h2>
+                        <p class="text-white/60 text-sm max-w-xl">Music Club Secretary dashboard. Manage meetings, record attendance, track tasks, and export reports easily.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-3 justify-center">
+                        <button onclick="openNewMeetingModal()" class="px-5 py-3 bg-black hover:bg-redBg text-white font-bold rounded-xl shadow-lg shadow-black/40 transition flex items-center gap-2 text-sm">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                            Add New Meeting
+                        </button>
+                        <button onclick="changeView('comprehensiveReport')" class="px-5 py-3 bg-white/10 hover:bg-white/20 text-white font-bold rounded-xl border border-white/20 transition flex items-center gap-2 text-sm">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                            Create Full Report
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-black/50 border border-white/10 rounded-2xl p-5 shadow-lg flex items-center gap-4">
+                        <div class="w-14 h-14 rounded-full bg-redBg/20 border border-redBg/40 text-red-300 flex items-center justify-center text-2xl font-bold">📅</div>
+                        <div>
+                            <p class="text-[10px] text-white/50 font-bold uppercase tracking-wider">Total Meetings</p>
+                            <h3 class="text-2xl font-black text-white mt-0.5">${totalMeetings}</h3>
+                        </div>
+                    </div>
+                    <div class="bg-black/50 border border-white/10 rounded-2xl p-5 shadow-lg flex items-center gap-4">
+                        <div class="w-14 h-14 rounded-full bg-white/10 border border-white/20 text-white flex items-center justify-center text-2xl font-bold">⚡</div>
+                        <div>
+                            <p class="text-[10px] text-white/50 font-bold uppercase tracking-wider">Pending Tasks</p>
+                            <h3 class="text-2xl font-black text-white mt-0.5">${totalPendingTasks}</h3>
+                        </div>
+                    </div>
+                    <div class="bg-black/50 border border-white/10 rounded-2xl p-5 shadow-lg flex items-center gap-4">
+                        <div class="w-14 h-14 rounded-full bg-redBg/20 border border-redBg/40 text-red-300 flex items-center justify-center text-2xl font-bold">👥</div>
+                        <div>
+                            <p class="text-[10px] text-white/50 font-bold uppercase tracking-wider">Club Members</p>
+                            <h3 class="text-2xl font-black text-white mt-0.5">${totalMembers}</h3>
+                        </div>
+                    </div>
+                    <div class="bg-black/50 border border-white/10 rounded-2xl p-5 shadow-lg flex items-center gap-4">
+                        <div class="w-14 h-14 rounded-full bg-white/10 border border-white/20 text-white flex items-center justify-center text-2xl font-bold">💾</div>
+                        <div>
+                            <p class="text-[10px] text-white/50 font-bold uppercase tracking-wider">Backup</p>
+                            <div class="flex gap-2 mt-1">
+                                <button onclick="exportBackup()" class="text-[10px] bg-black hover:bg-redBg text-white px-2 py-1 rounded-lg transition font-bold">Export</button>
+                                <label class="text-[10px] bg-white/10 hover:bg-white/20 text-white px-2 py-1 rounded-lg transition font-bold cursor-pointer">
+                                    Import <input type="file" id="import-file" accept=".json" onchange="importBackup(event)" class="hidden">
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 bg-black border border-redBg/40 rounded-2xl p-6 shadow-xl flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                                    <span class="w-3 h-3 rounded-full bg-red-500 animate-pulse"></span>
+                                    Last / Upcoming Meeting
+                                </h3>
+                                ${upcoming ? `<span class="text-xs px-3 py-1 rounded-full bg-redBg/20 text-red-300 border border-redBg/40 font-bold">${upcoming.date}</span>` : ''}
+                            </div>
+                            ${upcoming ? `
+                                <div class="bg-black/50 border border-white/10 rounded-xl p-5 space-y-3">
+                                    <h4 class="text-xl font-extrabold text-red-300">${upcoming.title}</h4>
+                                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-[11px] text-white/60">
+                                        <div class="flex items-center gap-1.5"><svg class="w-4 h-4 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg> ${upcoming.day}, ${upcoming.date}</div>
+                                        <div class="flex items-center gap-1.5"><svg class="w-4 h-4 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> ${upcoming.time}</div>
+                                        <div class="flex items-center gap-1.5"><svg class="w-4 h-4 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg> ${upcoming.location}</div>
+                                    </div>
+                                    <p class="text-[11px] text-white/50 line-clamp-2 mt-2 pt-2 border-t border-white/10">${upcoming.notes || 'No minutes recorded yet.'}</p>
+                                </div>
+                            ` : `<p class="text-white/50 text-sm py-8 text-center">No meetings recorded yet. Click "Add New Meeting" to get started.</p>`}
+                        </div>
+                        ${upcoming ? `
+                            <div class="mt-4 pt-4 border-t border-white/10 flex justify-end">
+                                <button onclick="openMeetingDetail(${upcoming.id})" class="text-xs font-bold text-red-300 hover:text-white flex items-center gap-1">
+                                    Open meeting details, tasks & attendance →
+                                </button>
+                            </div>
+                        ` : ''}
+                    </div>
+
+                    <div class="bg-black border border-redBg/40 rounded-2xl p-6 shadow-xl flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-lg font-bold text-white mb-4">Quick Tools</h3>
+                            <div class="space-y-3">
+                                <button onclick="changeView('meetings')" class="w-full flex items-center justify-between p-3.5 bg-black/50 hover:bg-white/10 rounded-xl border border-white/10 transition text-sm font-bold">
+                                    <span class="flex items-center gap-3">📋 View All Meetings</span>
+                                    <span class="text-white/50">→</span>
+                                </button>
+                                <button onclick="changeView('members')" class="w-full flex items-center justify-between p-3.5 bg-black/50 hover:bg-white/10 rounded-xl border border-white/10 transition text-sm font-bold">
+                                    <span class="flex items-center gap-3">👥 Manage Club Members</span>
+                                    <span class="text-white/50">→</span>
+                                </button>
+                                <button onclick="openNewMemberModal()" class="w-full flex items-center justify-between p-3.5 bg-black/50 hover:bg-white/10 rounded-xl border border-white/10 transition text-sm font-bold">
+                                    <span class="flex items-center gap-3">➕ Add New Member</span>
+                                    <span class="text-white/50">→</span>
+                                </button>
+                                <button onclick="exportBackup()" class="w-full flex items-center justify-between p-3.5 bg-black/50 hover:bg-white/10 rounded-xl border border-white/10 transition text-sm font-bold">
+                                    <span class="flex items-center gap-3">📥 Download Backup (JSON)</span>
+                                    <span class="text-white/50">→</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderMembers() {
+            const totalMeetings = appData.meetings.length;
+
+            return `
+            <div class="space-y-6">
+                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-black border border-redBg/40 rounded-2xl p-6 shadow-xl">
+                    <div>
+                        <h2 class="text-2xl font-bold text-white">Music Club Members</h2>
+                        <p class="text-xs text-white/50 mt-1">List of administrative board members and general members with attendance rates.</p>
+                    </div>
+                    <button onclick="openNewMemberModal()" class="px-5 py-3 bg-black hover:bg-redBg text-white font-bold rounded-xl shadow-lg shadow-black/40 transition flex items-center gap-2 text-sm">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path></svg>
+                        Add New Member
+                    </button>
+                </div>
+
+                <div class="bg-black border border-redBg/40 rounded-2xl overflow-hidden shadow-xl">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-black/80 border-b border-white/10 text-[10px] text-white/50 font-bold uppercase tracking-wider">
+                                    <th class="p-4">#</th>
+                                    <th class="p-4">Member Name</th>
+                                    <th class="p-4">Role / Committee</th>
+                                    <th class="p-4">Attendance Rate</th>
+                                    <th class="p-4 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-white/10 text-sm">
+                                ${appData.members.map((m, idx) => {
+                                    let attendedCount = 0;
+                                    appData.meetings.forEach(meeting => {
+                                        if (meeting.attendance && meeting.attendance[m.id]) {
+                                            attendedCount++;
+                                        }
+                                    });
+                                    const rate = totalMeetings > 0 ? Math.round((attendedCount / totalMeetings) * 100) : 0;
+
+                                    return `
+                                    <tr class="hover:bg-white/5 transition">
+                                        <td class="p-4 font-mono text-white/40">${idx + 1}</td>
+                                        <td class="p-4 font-bold text-white">${m.name}</td>
+                                        <td class="p-4">
+                                            <span class="px-3 py-1 rounded-full text-[10px] font-bold ${m.role === 'President' || m.role === 'Secretary' ? 'bg-redBg/20 text-red-300 border border-redBg/40' : 'bg-white/10 text-white/50 border border-white/10'}">
+                                                ${m.role}
+                                            </span>
+                                        </td>
+                                        <td class="p-4">
+                                            <div class="flex items-center gap-3">
+                                                <span class="font-bold text-[10px]">${attendedCount} / ${totalMeetings} (${rate}%)</span>
+                                                <div class="w-24 bg-white/10 rounded-full h-2 overflow-hidden border border-white/10">
+                                                    <div class="bg-redBg h-full rounded-full" style="width: ${rate}%"></div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="p-4 text-right">
+                                            <div class="flex items-center justify-end gap-2">
+                                                <button onclick="editMember(${m.id})" class="p-2 bg-white/10 hover:bg-white/20 text-white/70 hover:text-white rounded-xl transition text-[10px]" title="Edit">✏️</button>
+                                                <button onclick="deleteMember(${m.id})" class="p-2 bg-white/10 hover:bg-red-900/20 text-white/70 hover:text-red-400 rounded-xl transition text-[10px]" title="Delete">🗑️</button>
+                                            </div>
+                                        </td>
+                                    </tr>`;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderMeetingsList() {
+            const sortedMeetings = [...appData.meetings].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            return `
+            <div class="space-y-6">
+                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-black border border-redBg/40 rounded-2xl p-6 shadow-xl">
+                    <div>
+                        <h2 class="text-2xl font-bold text-white">Meeting Records</h2>
+                        <p class="text-xs text-white/50 mt-1">All meetings, minutes, associated tasks, and attendance records.</p>
+                    </div>
+                    <button onclick="openNewMeetingModal()" class="px-5 py-3 bg-black hover:bg-redBg text-white font-bold rounded-xl shadow-lg shadow-black/40 transition flex items-center gap-2 text-sm">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                        Add New Meeting
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    ${sortedMeetings.map(m => {
+                        let completedTasks = 0;
+                        let totalTasks = m.tasks ? m.tasks.length : 0;
+                        if (m.tasks) {
+                            m.tasks.forEach(t => { if (t.done) completedTasks++; });
+                        }
+                        const progress = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+                        let attendeeCount = 0;
+                        if (m.attendance) {
+                            Object.values(m.attendance).forEach(val => { if (val) attendeeCount++; });
+                        }
+
+                        return `
+                        <div class="bg-black border border-redBg/40 rounded-2xl p-6 shadow-xl flex flex-col justify-between hover:border-redBg/60 transition">
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="px-3 py-1 rounded-full bg-redBg/20 text-red-300 text-[10px] font-bold border border-redBg/40">${m.day}, ${m.date}</span>
+                                    <span class="text-[11px] text-white/60">${m.time}</span>
+                                </div>
+                                <h3 class="text-xl font-bold text-white">${m.title}</h3>
+                                <p class="text-[11px] text-white/60 flex items-center gap-1.5">📍 ${m.location}</p>
+                                <p class="text-[11px] text-white/50 line-clamp-2 bg-black/30 p-3 rounded-xl border border-white/10">${m.notes || 'No meeting minutes recorded.'}</p>
+                                <div class="space-y-1.5 pt-2">
+                                    <div class="flex justify-between text-[10px] font-bold text-white/60">
+                                        <span>Task Completion (${completedTasks}/${totalTasks})</span>
+                                        <span>${progress}%</span>
+                                    </div>
+                                    <div class="w-full bg-white/10 rounded-full h-2 overflow-hidden border border-white/10">
+                                        <div class="bg-redBg h-full rounded-full transition-all duration-500" style="width: ${progress}%"></div>
+                                    </div>
+                                </div>
+                                <div class="text-[11px] text-white/50 pt-1">👥 Attendance: ${attendeeCount} of ${appData.members.length} members</div>
+                            </div>
+                            <div class="mt-6 pt-4 border-t border-white/10 flex items-center justify-between gap-3">
+                                <button onclick="openMeetingDetail(${m.id})" class="flex-1 py-2.5 bg-black hover:bg-redBg text-white font-bold rounded-xl transition text-[10px] text-center shadow">
+                                    Open Details & Minutes
+                                </button>
+                                <button onclick="printMeetingReport(${m.id})" class="px-5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold rounded-xl border border-white/20 transition text-[10px] shadow">
+                                    🖨️ Print Report
+                                </button>
+                                <button onclick="deleteMeeting(${m.id})" class="p-2.5 bg-white/10 hover:bg-red-900/20 text-white/70 hover:text-red-400 rounded-xl transition text-[10px]" title="Delete Meeting">🗑️</button>
+                            </div>
+                        </div>`;
+                    }).join('')}
+                </div>
+            </div>`;
+        }
+
+        function renderMeetingDetail() {
+            const meeting = appData.meetings.find(m => m.id === appData.activeMeetingId);
+            if (!meeting) {
+                return `<div>Meeting not found. <button onclick="changeView('meetings')" class="text-red-300 underline">Back to Meetings List</button></div>`;
+            }
+
+            let completedTasks = 0;
+            const totalTasks = meeting.tasks ? meeting.tasks.length : 0;
+            if (meeting.tasks) {
+                meeting.tasks.forEach(t => { if (t.done) completedTasks++; });
+            }
+            const progress = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+            return `
+            <div class="space-y-6">
+                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-black border border-redBg/40 rounded-2xl p-6 shadow-xl">
+                    <div class="space-y-1">
+                        <button onclick="changeView('meetings')" class="text-[10px] text-red-300 hover:text-white font-bold mb-1 block uppercase tracking-wider">← Back to Meetings List</button>
+                        <span class="px-3 py-1 rounded-full bg-redBg/20 text-red-300 text-[10px] font-bold border border-redBg/40">${meeting.day}, ${meeting.date} | ${meeting.time} | 📍 ${meeting.location}</span>
+                        <h2 class="text-2xl sm:text-3xl font-black text-white mt-1">${meeting.title}</h2>
+                    </div>
+                    <button onclick="generateMeetingReport(${meeting.id})" class="px-5 py-3 bg-black hover:bg-redBg text-white font-bold rounded-xl shadow-lg shadow-black/40 transition flex items-center gap-2 text-sm">🖨️ Print Meeting Report</button>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2 space-y-6">
+                        <div class="bg-black border border-redBg/40 rounded-2xl p-6 shadow-xl space-y-4">
+                            <h3 class="text-lg font-bold text-white flex items-center gap-2">📝 Meeting Minutes (saved automatically)</h3>
+                            <textarea id="meeting-notes-input" oninput="autoSaveNotes(${meeting.id}, this.value)" rows="5" placeholder="Write meeting minutes, discussions, and decisions here..." class="w-full bg-black/50 border border-white/20 rounded-xl p-4 text-white text-sm focus:outline-none focus:border-redBg transition leading-relaxed">${meeting.notes || ''}</textarea>
+                            <p class="text-[10px] text-white/50">This text appears directly in the meeting's final report without rewriting.</p>
+                        </div>
+
+                        <div class="bg-black border border-redBg/40 rounded-2xl p-6 shadow-xl space-y-5">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                    <h3 class="text-lg font-bold text-white flex items-center gap-2">⚡ Tasks for This Meeting</h3>
+                                    <p class="text-[11px] text-white/50 mt-0.5">Completed: ${completedTasks} of ${totalTasks} (${progress}%)</p>
+                                </div>
+                                <div class="w-full sm:w-40 bg-white/10 rounded-full h-3 overflow-hidden border border-white/10">
+                                    <div class="bg-redBg h-full rounded-full transition-all duration-500" style="width: ${progress}%"></div>
+                                </div>
+                            </div>
+
+                            <form onsubmit="addTask(event, ${meeting.id})" class="flex flex-col sm:flex-row gap-3">
+                                <input type="text" id="new-task-text" required placeholder="What task needs to be done?" class="flex-1 bg-black/50 border border-white/20 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-redBg transition">
+                                <select id="new-task-member" class="bg-black/50 border border-white/20 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-redBg transition">
+                                    <option value="">Select responsible member...</option>
+                                    ${appData.members.map(m => `<option value="${m.id}">${m.name}</option>`).join('')}
+                                </select>
+                                <button type="submit" class="px-6 py-3 bg-redBg hover:bg-black text-white font-bold rounded-xl shadow-lg shadow-red-900/30 transition text-sm">+ Add Task</button>
+                            </form>
+
+                            <div class="space-y-3 pt-2">
+                                ${(!meeting.tasks || meeting.tasks.length === 0) ? `
+                                    <p class="text-white/50 text-[11px] text-center py-6">No tasks recorded for this meeting yet.</p>
+                                ` : meeting.tasks.map(t => {
+                                    const responsibleMember = appData.members.find(m => m.id == t.responsibleId);
+                                    return `
+                                    <div class="flex items-center justify-between bg-black/30 border border-white/10 p-4 rounded-xl gap-4 hover:border-white/20 transition">
+                                        <div class="flex items-center gap-3.5 flex-1">
+                                            <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask(${meeting.id}, ${t.id})" class="w-5 h-5 accent-red-500 rounded cursor-pointer">
+                                            <div>
+                                                <p class="text-sm font-semibold text-white ${t.done ? 'line-through text-white/50' : ''}">${t.text}</p>
+                                                <p class="text-[11px] text-red-300 mt-0.5">Responsible: ${responsibleMember ? responsibleMember.name : 'Not assigned'}</p>
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                            <button onclick="deleteTask(${meeting.id}, ${t.id})" class="p-2 bg-white/10 hover:bg-red-900/20 text-white/40 hover:text-red-400 rounded-xl transition text-[10px]" title="Delete Task">🗑️</button>
+                                        </div>
+                                    </div>`;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-6">
+                        <div class="bg-black border border-redBg/40 rounded-2xl p-6 shadow-xl space-y-4">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-lg font-bold text-white flex items-center gap-2">👥 Attendance</h3>
+                                <span class="text-[10px] text-red-300 font-bold bg-redBg/10 px-3 py-1 rounded-full border border-redBg/20">Auto Save</span>
+                            </div>
+                            <p class="text-[11px] text-white/50">Mark members present for this meeting:</p>
+
+                            <div class="space-y-2 max-h-[500px] overflow-y-auto pr-1">
+                                ${appData.members.map(m => {
+                                    const isPresent = meeting.attendance && meeting.attendance[m.id];
+                                    return `
+                                    <label class="flex items-center justify-between p-3 bg-black/30 border ${isPresent ? 'border-red-500/40 bg-red-900/10' : 'border-white/10'} rounded-xl cursor-pointer hover:border-white/20 transition">
+                                        <div class="flex items-center gap-3">
+                                            <input type="checkbox" ${isPresent ? 'checked' : ''} onchange="toggleAttendance(${meeting.id}, ${m.id})" class="w-4 h-4 accent-red-500 rounded cursor-pointer">
+                                            <span class="text-[11px] font-bold text-white">${m.name}</span>
+                                        </div>
+                                        <span class="text-[10px] px-2 py-0.5 rounded-full ${isPresent ? 'bg-red-500/20 text-red-300' : 'bg-white/10 text-white/40'}">
+                                            ${isPresent ? 'Present ✓' : 'Absent'}
+                                        </span>
+                                    </label>`;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderComprehensiveReport() {
+            const totalMeetings = appData.meetings.length;
+            const totalMembers = appData.members.length;
+
+            return `
+            <div class="space-y-6">
+                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-black border border-redBg/40 rounded-2xl p-6 shadow-xl no-print">
+                    <div>
+                        <h2 class="text-2xl font-bold text-white">Comprehensive Report</h2>
+                        <p class="text-xs text-white/50 mt-1">Complete report of all meetings, tasks, and member attendance ready for printing or saving as PDF.</p>
+                    </div>
+                    <button onclick="window.print()" class="px-6 py-3 bg-black hover:bg-redBg text-white font-bold rounded-xl shadow-lg shadow-black/40 transition flex items-center gap-2 text-sm">🖨️ Print Report / Save as PDF</button>
+                </div>
+
+                <div class="bg-white text-black rounded-2xl p-8 sm:p-12 shadow-2xl print-card space-y-8">
+                    <div class="text-center border-b-2 border-redBg pb-6 space-y-2">
+                        <img src="logo.png" alt="Music Club Logo" class="mx-auto mb-3" style="width: 100px; height: 100px; object-fit: cover; border-radius: 50%;">
+                        <div class="text-[10px] font-bold text-redBg uppercase tracking-widest">Music Club</div>
+                        <h1 class="text-3xl font-black text-black">Music Club Secretary</h1>
+                        <h2 class="text-xl font-bold text-redBg">Comprehensive Report of Activities and Meetings</h2>
+                        <p class="text-[10px] text-black/60 pt-1 uppercase tracking-wider">Date: ${new Date().toLocaleDateString('en-US')} | Extracted by Club Secretary</p>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-4 text-center">
+                        <div class="bg-black/5 p-4 rounded-xl border border-black/10">
+                            <div class="text-[10px] text-black/50 font-bold uppercase tracking-wider">Total Members</div>
+                            <div class="text-2xl font-black text-black mt-1">${totalMembers}</div>
+                        </div>
+                        <div class="bg-black/5 p-4 rounded-xl border border-black/10">
+                            <div class="text-[10px] text-black/50 font-bold uppercase tracking-wider">Total Meetings</div>
+                            <div class="text-2xl font-black text-black mt-1">${totalMeetings}</div>
+                        </div>
+                        <div class="bg-black/5 p-4 rounded-xl border border-black/10">
+                            <div class="text-[10px] text-black/50 font-bold uppercase tracking-wider">Records Status</div>
+                            <div class="text-lg font-black text-redBg mt-1">Verified and Organized</div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-6">
+                        <h3 class="text-xl font-bold text-black border-b border-black/10 pb-2">1. Meeting Records and Minutes</h3>
+                        ${appData.meetings.map((m, idx) => `
+                            <div class="border border-black/10 rounded-xl p-6 space-y-4 bg-black/1">
+                                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-black/10 pb-3">
+                                    <h4 class="text-lg font-bold text-black">${idx + 1}. ${m.title}</h4>
+                                    <span class="text-[10px] bg-redBg/10 text-redBg px-3 py-1 rounded-full font-bold">${m.day}, ${m.date} | ${m.time} | 📍 ${m.location}</span>
+                                </div>
+                                <div>
+                                    <h5 class="text-[10px] font-bold text-black/50 mb-1 uppercase tracking-wider">Meeting Minutes:</h5>
+                                    <p class="text-sm text-black/80 bg-white p-4 rounded-xl border border-black/10 leading-relaxed">${m.notes || 'No minutes recorded.'}</p>
+                                </div>
+                                <div>
+                                    <h5 class="text-[10px] font-bold text-black/50 mb-2 uppercase tracking-wider">Tasks Issued by Meeting:</h5>
+                                    ${(!m.tasks || m.tasks.length === 0) ? '<p class="text-[11px] text-black/50">No tasks recorded.</p>' : `
+                                        <ul class="space-y-2">
+                                            ${m.tasks.map(t => {
+                                                const resp = appData.members.find(mem => mem.id == t.responsibleId);
+                                                return `
+                                                <li class="flex items-center justify-between text-[11px] bg-white p-3 rounded-xl border border-black/10">
+                                                    <span class="${t.done ? 'line-through text-black/40 font-medium' : 'font-semibold text-black'}">${t.text}</span>
+                                                    <div class="flex items-center gap-3">
+                                                        <span class="text-redBg font-bold">Responsible: ${resp ? resp.name : 'Not assigned'}</span>
+                                                        <span class="px-2.5 py-0.5 rounded-full font-bold ${t.done ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}">${t.done ? 'Completed ✓' : 'In Progress'}</span>
+                                                    </div>
+                                                </li>`;
+                                            }).join('')}
+                                        </ul>
+                                    `}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <div class="space-y-4 pt-4">
+                        <h3 class="text-xl font-bold text-black border-b border-black/10 pb-2">2. Member Attendance Record</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse border border-black/10 text-[11px]">
+                                <thead>
+                                    <tr class="bg-black/5 text-black/70 font-bold">
+                                        <th class="border border-black/10 p-3">#</th>
+                                        <th class="border border-black/10 p-3">Member Name</th>
+                                        <th class="border border-black/10 p-3">Role</th>
+                                        <th class="border border-black/10 p-3 text-center">Meetings Attended</th>
+                                        <th class="border border-black/10 p-3 text-center">Final Attendance Rate</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${appData.members.map((m, idx) => {
+                                        let attended = 0;
+                                        appData.meetings.forEach(mtg => {
+                                            if (mtg.attendance && mtg.attendance[m.id]) attended++;
+                                        });
+                                        const rate = totalMeetings > 0 ? Math.round((attended / totalMeetings) * 100) : 0;
+                                        return `
+                                        <tr>
+                                            <td class="border border-black/10 p-2.5 font-mono">${idx + 1}</td>
+                                            <td class="border border-black/10 p-2.5 font-bold">${m.name}</td>
+                                            <td class="border border-black/10 p-2.5">${m.role}</td>
+                                            <td class="border border-black/10 p-2.5 text-center">${attended} / ${totalMeetings}</td>
+                                            <td class="border border-black/10 p-2.5 text-center font-bold text-redBg">${rate}%</td>
+                                        </tr>`;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="pt-12 grid grid-cols-2 gap-8 text-center text-sm font-bold border-t border-black/10">
+                        <div>
+                            <p class="mb-12">Club Secretary</p>
+                            <p class="text-black/50 font-normal">Signature: ....................................</p>
+                        </div>
+                        <div>
+                            <p class="mb-12">Club President / Supervisor</p>
+                            <p class="text-black/50 font-normal">Signature: ....................................</p>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderPrintMeetingReport() {
+            const meeting = appData.meetings.find(m => m.id === appData.activeMeetingId);
+            if (!meeting) {
+                return `<div class="bg-white text-black p-8">Meeting not found.</div>`;
+            }
+
+            let completedTasks = 0;
+            const totalTasks = meeting.tasks ? meeting.tasks.length : 0;
+            if (meeting.tasks) {
+                meeting.tasks.forEach(t => { if (t.done) completedTasks++; });
+            }
+
+            let attendedCount = 0;
+            const presentMembers = [];
+            const absentMembers = [];
+            appData.members.forEach(m => {
+                if (meeting.attendance && meeting.attendance[m.id]) {
+                    attendedCount++;
+                    presentMembers.push(m);
+                } else {
+                    absentMembers.push(m);
+                }
+            });
+
+            return `
+            <div class="bg-white text-black rounded-2xl p-8 sm:p-12 shadow-2xl print-card space-y-8">
+                <!-- Report Header -->
+                <div class="text-center border-b-4 border-redBg pb-6 space-y-3">
+                    <img src="logo.png" alt="HTU Music Club Logo" class="mx-auto mb-3" style="width: 120px; height: 120px; object-fit: cover; border-radius: 50%; border: 3px solid #c41e3a;">
+                    <div class="text-[10px] font-bold text-redBg uppercase tracking-widest">Music Club</div>
+                    <h1 class="text-3xl font-black text-black">Meeting Official Report</h1>
+                    <h2 class="text-xl font-bold text-redBg">${meeting.title}</h2>
+                    <p class="text-[10px] text-black/60 pt-1 uppercase tracking-wider">Harmony Tunes United — Student Activities</p>
+                </div>
+
+                <!-- Meeting Details Table -->
+                <div class="grid grid-cols-4 border border-black rounded-xl overflow-hidden text-center text-sm font-bold">
+                    <div class="border-r border-black p-3 bg-black/5">
+                        <div class="text-[10px] text-black/50 uppercase mb-1">Day</div>
+                        <div>${meeting.day}</div>
+                    </div>
+                    <div class="border-r border-black p-3 bg-black/5">
+                        <div class="text-[10px] text-black/50 uppercase mb-1">Date</div>
+                        <div>${meeting.date}</div>
+                    </div>
+                    <div class="border-r border-black p-3 bg-black/5">
+                        <div class="text-[10px] text-black/50 uppercase mb-1">Time</div>
+                        <div>${meeting.time}</div>
+                    </div>
+                    <div class="p-3 bg-black/5">
+                        <div class="text-[10px] text-black/50 uppercase mb-1">Location</div>
+                        <div>${meeting.location}</div>
+                    </div>
+                </div>
+
+                <!-- Attendance Section -->
+                <div class="space-y-4">
+                    <h3 class="text-lg font-bold text-black border-b border-black/10 pb-2">1. Attendance List (${attendedCount} Present)</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-y-2 gap-x-4 text-[11px]">
+                        ${presentMembers.map(m => `
+                            <div class="flex items-center gap-2 border-b border-black/5 pb-1">
+                                <span class="w-2 h-2 rounded-full bg-green-600"></span>
+                                <span class="font-bold">${m.name}</span>
+                                <span class="text-black/40 text-[9px]">(${m.role})</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <!-- Tasks Section -->
+                <div class="space-y-4">
+                    <h3 class="text-lg font-bold text-black border-b border-black/10 pb-2">2. Tasks & Action Items</h3>
+                    ${(!meeting.tasks || meeting.tasks.length === 0) ? '<p class="text-xs text-black/50 italic">No tasks recorded for this meeting.</p>' : `
+                        <div class="space-y-2">
+                            ${meeting.tasks.map(t => {
+                                const resp = appData.members.find(mem => mem.id == t.responsibleId);
+                                return `
+                                <div class="flex items-center justify-between p-3 border border-black/10 rounded-xl bg-black/1">
+                                    <div>
+                                        <div class="text-sm font-bold ${t.done ? 'line-through text-black/40' : 'text-black'}">${t.text}</div>
+                                        <div class="text-[10px] text-redBg font-bold uppercase tracking-wider">Responsible: ${resp ? resp.name : 'Not assigned'}</div>
+                                    </div>
+                                    <div class="px-3 py-1 rounded-full text-[9px] font-black uppercase ${t.done ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}">
+                                        ${t.done ? 'Done ✓' : 'In Progress'}
+                                    </div>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    `}
+                </div>
+
+                <!-- Minutes Section -->
+                <div class="space-y-4">
+                    <h3 class="text-lg font-bold text-black border-b border-black/10 pb-2">3. Meeting Minutes</h3>
+                    <div class="p-6 border border-black/10 rounded-xl bg-black/1 leading-relaxed text-black/80 whitespace-pre-wrap text-sm">${meeting.notes || 'No minutes recorded.'}</div>
+                </div>
+
+                <!-- Footer / Signatures -->
+                <div class="pt-16 grid grid-cols-2 gap-12 text-center text-sm font-bold border-t border-black/10">
+                    <div>
+                        <p class="mb-16">Club Secretary</p>
+                        <p class="text-black/50 font-normal">Signature: ....................................</p>
+                    </div>
+                    <div>
+                        <p class="mb-16">Club President / Supervisor</p>
+                        <p class="text-black/50 font-normal">Signature: ....................................</p>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function attachLoginEvents() {
+            document.getElementById('login-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const user = document.getElementById('login-user').value.trim().toUpperCase();
+                const pass = document.getElementById('login-pass').value;
+                const errEl = document.getElementById('login-error');
+
+                if (!appData.users[user]) {
+                    errEl.textContent = "Username not found. Check the name or create a new account.";
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+
+                const hashed = await sha256(pass);
+                if (appData.users[user].hash === hashed) {
+                    appData.currentUser = { username: user, role: appData.users[user].role };
+                    appData.currentView = 'dashboard';
+                    saveData();
+                    render();
+                } else {
+                    errEl.textContent = "Incorrect password.";
+                    errEl.classList.remove('hidden');
+                }
+            });
+        }
+
+        function attachRegisterEvents() {
+            document.getElementById('register-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const user = document.getElementById('reg-user').value.trim().toUpperCase();
+                const pass = document.getElementById('reg-pass').value;
+                const role = document.getElementById('reg-role').value;
+                const errEl = document.getElementById('reg-error');
+
+                if (appData.users[user]) {
+                    errEl.textContent = "Username already exists. Choose another name.";
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+
+                const hashed = await sha256(pass);
+                appData.users[user] = { hash: hashed, role: role };
+
+                if (!appData.members.some(m => m.name.toUpperCase() === user)) {
+                    appData.members.push({ id: Date.now(), name: user, role: role });
+                }
+
+                appData.currentUser = { username: user, role: role };
+                appData.currentView = 'dashboard';
+                saveData();
+                render();
+                showToast("Account created and signed in successfully");
+            });
+        }
+
+        function attachAuthenticatedEvents() { }
+
+        function changeView(view) {
+            appData.currentView = view;
+            render();
+            window.scrollTo(0, 0);
+        }
+
+        function logout() {
+            appData.currentUser = null;
+            appData.currentView = 'login';
+            saveData(true);
+            render();
+        }
+
+        function openNewMemberModal() {
+            const name = prompt("Enter member full name:");
+            if (!name) return;
+            const role = prompt("Enter role or committee (e.g. Member, Leader, Media...):", "Member");
+            const newId = Date.now();
+            appData.members.push({ id: newId, name: name.trim(), role: role ? role.trim() : "Member" });
+            saveData();
+            render();
+            showToast("Member added successfully");
+        }
+
+        function editMember(id) {
+            const m = appData.members.find(x => x.id === id);
+            if (!m) return;
+            const newName = prompt("Edit member name:", m.name);
+            if (newName === null) return;
+            const newRole = prompt("Edit role / committee:", m.role);
+            if (newRole === null) return;
+            m.name = newName.trim();
+            m.role = newRole.trim();
+            saveData();
+            render();
+            showToast("Member data updated");
+        }
+
+        function deleteMember(id) {
+            if (!confirm("Are you sure you want to delete this member? They will be removed from attendance records and their name will remain in old tasks.")) return;
+            appData.members = appData.members.filter(m => m.id !== id);
+            saveData();
+            render();
+            showToast("Member deleted");
+        }
+
+        function openNewMeetingModal() {
+            const title = prompt("Meeting title or purpose (e.g. Concert Planning):", "Music Club Meeting");
+            if (!title) return;
+            const day = prompt("Day (e.g. Wednesday):", "Wednesday");
+            const date = prompt("Date (YYYY-MM-DD):", new Date().toISOString().split('T')[0]);
+            const time = prompt("Time (e.g. 17:00):", "16:00");
+            const location = prompt("Location:", "Main Hall");
+
+            const newMeeting = {
+                id: Date.now(),
+                title: title.trim(),
+                day: day ? day.trim() : "Today",
+                date: date ? date.trim() : new Date().toISOString().split('T')[0],
+                time: time ? time.trim() : "16:00",
+                location: location ? location.trim() : "Main Hall",
+                notes: "",
+                tasks: [],
+                attendance: {}
+            };
+
+            appData.meetings.push(newMeeting);
+            saveData();
+            openMeetingDetail(newMeeting.id);
+            showToast("Meeting created successfully");
+        }
+
+        function openMeetingDetail(id) {
+            appData.activeMeetingId = id;
+            appData.currentView = 'meetingDetail';
+            render();
+            window.scrollTo(0, 0);
+        }
+
+        function deleteMeeting(id) {
+            if (!confirm("Are you sure you want to delete this meeting permanently?")) return;
+            appData.meetings = appData.meetings.filter(m => m.id !== id);
+            saveData();
+            if (appData.activeMeetingId === id) {
+                appData.currentView = 'meetings';
+            }
+            render();
+            showToast("Meeting deleted");
+        }
+
+        function autoSaveNotes(meetingId, val) {
+            const m = appData.meetings.find(x => x.id === meetingId);
+            if (m) {
+                m.notes = val;
+                saveData(true);
+            }
+        }
+
+        function addTask(e, meetingId) {
+            e.preventDefault();
+            const textInput = document.getElementById('new-task-text');
+            const memberSelect = document.getElementById('new-task-member');
+            const text = textInput.value.trim();
+            const responsibleId = memberSelect.value;
+            if (!text) return;
+            const m = appData.meetings.find(x => x.id === meetingId);
+            if (m) {
+                if (!m.tasks) m.tasks = [];
+                m.tasks.push({
+                    id: Date.now(),
+                    text: text,
+                    responsibleId: responsibleId ? parseInt(responsibleId) : null,
+                    done: false
+                });
+                saveData();
+                render();
+                showToast("Task added successfully");
+            }
+        }
+
+        function toggleTask(meetingId, taskId) {
+            const m = appData.meetings.find(x => x.id === meetingId);
+            if (m && m.tasks) {
+                const t = m.tasks.find(x => x.id === taskId);
+                if (t) {
+                    t.done = !t.done;
+                    saveData(true);
+                    render();
+                }
+            }
+        }
+
+        function deleteTask(meetingId, taskId) {
+            const m = appData.meetings.find(x => x.id === meetingId);
+            if (m && m.tasks) {
+                m.tasks = m.tasks.filter(x => x.id !== taskId);
+                saveData();
+                render();
+                showToast("Task deleted");
+            }
+        }
+
+        function toggleAttendance(meetingId, memberId) {
+            const m = appData.meetings.find(x => x.id === meetingId);
+            if (m) {
+                if (!m.attendance) m.attendance = {};
+                m.attendance[memberId] = !m.attendance[memberId];
+                saveData(true);
+                render();
+            }
+        }
+
+        function generateMeetingReport(meetingId) {
+            appData.activeMeetingId = meetingId;
+            appData.currentView = 'printMeetingReport';
+            render();
+            setTimeout(() => { window.print(); }, 500);
+        }
+
+        function printMeetingReport(meetingId) {
+            generateMeetingReport(meetingId);
+        }
+
+        function exportBackup() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appData, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `music_club_backup_${new Date().toISOString().split('T')[0]}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+            showToast("Backup exported successfully");
+        }
+
+        function importBackup(e) {
+            const fileReader = new FileReader();
+            if (e.target.files[0]) {
+                fileReader.readAsText(e.target.files[0], "UTF-8");
+                fileReader.onload = function(event) {
+                    try {
+                        const parsed = JSON.parse(event.target.result);
+                        if (parsed && parsed.members && parsed.meetings) {
+                            appData = parsed;
+                            initAppData();
+                            saveData(true);
+                            render();
+                            showToast("Backup restored successfully");
+                        } else {
+                            alert("Invalid backup file.");
+                        }
+                    } catch (err) {
+                        alert("Error reading file.");
+                    }
+                };
+            }
+        }
+
+        window.onload = async () => {
+            await initAppData();
+            render();
+        };
+    </script>
+</body>
+</html>
